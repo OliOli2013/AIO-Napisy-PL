@@ -1,0 +1,21 @@
+{
+  "base": {
+    "source": "auto",
+    "provider": "auto",
+    "language": "auto",
+    "pace": "fast",
+    "size": 38,
+    "height": 7,
+    "delay": 0,
+    "color": "white",
+    "backdrop": "shade",
+    "original": false,
+    "hold": 5,
+    "track": -1,
+    "subtitle": 0,
+    "host": "",
+    "port": 8001,
+    "page": 0
+  },
+  "channels": {}
+}

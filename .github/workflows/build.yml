@@ -1,0 +1,73 @@
+name: AIO Napisy PL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install FFmpeg for local DVB and IPTV fixtures
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
+      - name: Validate receiver controls, capture, translation and updates
+        run: python3 -m unittest discover -s tests -v
+      - name: Rebuild and compare installed files
+        run: |
+          python3 tools/build.py
+          python3 tools/verify.py
+      - name: Verify the exact packages in the release commit
+        if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release AIO Napisy PL ')
+        run: python3 tools/verify.py --published
+      - name: Check anonymous MyMemory with a fixed greeting
+        if: github.event_name == 'push' && matrix.python == '3.13' && startsWith(github.event.head_commit.message, 'Release AIO Napisy PL ')
+        continue-on-error: true
+        run: python3 tools/smoke.py
+      - uses: actions/upload-artifact@v4
+        if: matrix.python == '3.13'
+        with:
+          name: AIO-Napisy-PL-build
+          path: build/*
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release AIO Napisy PL ')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish the verified IPK, DEB, update metadata and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version=$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' update.json)
+          (cd packages && sha256sum --check SHA256SUMS)
+          base="packages/enigma2-plugin-extensions-aionapisypl_${version}_all"
+          gh release create "v$version" --target "$GITHUB_SHA" --title "AIO Napisy PL $version" \
+            --notes-file CHANGELOG.md "$base.ipk" "$base.deb" packages/SHA256SUMS update.json
