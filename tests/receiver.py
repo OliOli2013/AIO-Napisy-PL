@@ -19,6 +19,10 @@ def module(name, **values):
     obj = types.ModuleType(name)
     vars(obj).update(values)
     sys.modules[name] = obj
+    # Match the import machinery, including Python 3.10 mock.patch traversal.
+    parent, dot, child = name.rpartition(".")
+    if dot:
+        setattr(sys.modules[parent], child, obj)
     return obj
 
 
