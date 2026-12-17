@@ -18,7 +18,7 @@ PREFIX = "usr/lib/enigma2/python/Plugins/Extensions/AIONapisyPL"
 BASE = "https://raw.githubusercontent.com/%s/main/packages/" % REPO
 FILENAME = "%s_%s_all" % (PACKAGE, VERSION)
 NOTES = ("Polskie napisy na żywo z teletekstu DVB, ścieżek tekstowych i mowy. "
-         "Profile kanałów, ustawienia wyglądu i aktualizacja z pilota.")
+         "AIO Local: rozpoznawanie i tłumaczenie w LAN bez kluczy i limitów.")
 
 
 def files():

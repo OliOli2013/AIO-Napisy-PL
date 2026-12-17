@@ -58,26 +58,25 @@ class Choices(unittest.TestCase):
     def plan(self, key="", **changes):
         snapshot = channel.snapshot(self.session)
         snapshot["ffmpeg"] = "/usr/bin/ffmpeg"
-        return channel.make_plan(snapshot, dict(DEFAULTS, **changes), key)
+        return channel.make_plan(snapshot, dict(dict(DEFAULTS, host="192.168.1.2"), **changes), key)
 
     def test_automatic(self):
         p = self.plan()
-        self.assertEqual((p["source"], p["page"], p["language"], p["provider"]), ("ttx", 888, "de", "memory"))
+        self.assertEqual((p["source"], p["page"], p["language"], p["provider"]), ("ttx", 888, "de", "local"))
         self.assertEqual(p["input"], "http://127.0.0.1:8001/"+e2.DVB)
         self.nav.subs = [(1, 103, 0x88, 0, "und")]
         self.assertEqual(self.plan(language="fr")["source"], "ttx")
-        with self.assertRaisesRegex(Problem, "język"):
-            self.plan()
+        self.assertEqual(self.plan()["language"], "auto")
 
     def test_bitmap_needs_audio(self):
         self.nav.subs = [(0, 100, 256, 1, "eng")]
-        with self.assertRaisesRegex(Problem, "Groq"):
-            self.plan()
+        with self.assertRaisesRegex(Problem, "adres IP"):
+            self.plan(host="")
         with self.assertRaisesRegex(Problem, "obrazkowe"):
             self.plan(source="text")
         self.assertEqual(self.plan(key="key")["map"], "0:i:256")
         alt = self.plan(host="192.168.1.2", track=1)
-        self.assertEqual((alt["map"], alt["provider"], alt["language"]), ("0:a:1", "home", "en"))
+        self.assertEqual((alt["map"], alt["provider"], alt["language"]), ("0:a:1", "local", "en"))
         with self.assertRaisesRegex(Problem, "ścieżki audio"):
             self.plan(track=3)
 
@@ -111,9 +110,9 @@ class Choices(unittest.TestCase):
     def test_no_ffmpeg_ttx_still_works(self):
         with patch.object(channel, "ffmpeg_path", return_value=""):
             c = channel.snapshot(self.session)
-            self.assertEqual(channel.make_plan(c, DEFAULTS, "")["source"], "ttx")
+            self.assertEqual(channel.make_plan(c, dict(DEFAULTS, host="192.168.1.2"), "")["source"], "ttx")
             with self.assertRaisesRegex(Problem, "FFmpeg"):
-                channel.make_plan(c, dict(DEFAULTS, source="audio"), "yes")
+                channel.make_plan(c, dict(DEFAULTS, source="audio", host="192.168.1.2"), "yes")
 
 
 class Interface(unittest.TestCase):
@@ -165,7 +164,7 @@ class Interface(unittest.TestCase):
             menu["actions"]["right"]()
             self.assertEqual(menu.plugin_values["source"], "audio")
             menu["actions"]["menu"]()
-            self.assertEqual(menu.field(), "key")
+            self.assertEqual(menu.field(), "setup")
             menu["actions"]["cancel"]()
             self.assertFalse(menu.poll.active)
             self.settings.save(DEFAULTS)
@@ -187,6 +186,7 @@ class Interface(unittest.TestCase):
 
     def test_switching_channel_during_consent(self):
         m = self.menu()
+        m.plugin_values["host"] = "192.168.1.2"
         m.start()
         callback = self.session.openWithCallback.call_args[0][0]
         self.assertFalse(m.ctrl.pipeline)
@@ -205,7 +205,7 @@ class Interface(unittest.TestCase):
         flow.reason = ""
         flow.stats = dict(translated=1, captured=1, latency=91)
         m = self.menu()
-        m.plugin_values.update(delay=1000, original=True)
+        m.plugin_values.update(delay=1000, original=True, host="192.168.1.2")
         m.start()
         self.assertFalse(cls.called)
         self.session.openWithCallback.call_args[0][0](True)

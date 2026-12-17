@@ -1,18 +1,6 @@
-"""Optional live test. Only a fixed public greeting is sent to MyMemory."""
-from pathlib import Path
+"""Offline local HTTP integration smoke test, without ML weights."""
+import subprocess
 import sys
-import time
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"src"))
-from AIONapisyPL.services import Services
-
-client = Services("memory", "en")
-try:
-    start = time.monotonic()
-    translated = client.translate("Good morning!")
-    print("MyMemory EN-PL, %.2f s, %d characters" % (time.monotonic()-start, len(translated)))
-    if not any(term in translated.casefold() for term in ("dzień dobry", "dobrego", "dobry", "witam", "cześć")):
-        raise SystemExit("Unexpected translation")
-    print("Polish greeting verified.")
-finally:
-    client.close()
+from pathlib import Path
+root = Path(__file__).resolve().parents[1]
+raise SystemExit(subprocess.call([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_local_server.py", "-v"], cwd=root))

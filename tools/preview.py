@@ -163,6 +163,8 @@ def preview():
                         render = draw_screen(menu, size)
                     if page == 0:
                         render.save(DOCS/("panel-"+name+".png"), optimize=True)
+                    if page == 2 and name == "hd":
+                        render.save(DOCS/"uslugi.png", optimize=True)
                     if page == 1 and name == "hd":
                         render.save(DOCS/"wyglad.png", optimize=True)
                 menu.close()

@@ -1,53 +1,37 @@
-# Tłumaczenie w domowej sieci
+# AIO Local – bezpłatny silnik napisów na komputerze
 
-Ten wariant pozwala korzystać z własnego komputera bez klucza Groq i bez limitu znaków MyMemory. Tuner nadal odbiera kanał i wyświetla napisy. Komputer musi być włączony podczas oglądania. Wtyczka wysyła tekst na port 5000. W trybie mowy wysyła również dźwięk na port 8080.
+Silnik rozpoznaje fragmenty audio przez [faster-whisper](https://github.com/SYSTRAN/faster-whisper), a tłumaczy przez [Argos Translate](https://github.com/argosopentech/argos-translate). Używa modeli lokalnych. Po pobraniu zależności oraz modeli nie jest wymagany klucz ani publiczna usługa. Komputer musi być uruchomiony podczas oglądania. Internet jest potrzebny podczas instalacji i aktualizacji. Koszt energii elektrycznej pozostaje.
 
-W przykładzie komputer z Linuksem ma prywatny adres `192.168.1.25`. Zastąp go adresem swojej karty sieciowej. Obie usługi działają na tym samym komputerze przez HTTP bez szyfrowania. Używaj ich w zaufanej sieci domowej, ogranicz dostęp w zaporze do tunera i nie przekierowuj portów w routerze.
+## Instalacja (Linux, Python 3.11 lub 3.12)
 
-## 1. Tłumaczenie tekstu
+Na komputerze (nie tunerze), w katalogu repozytorium:
 
-W pierwszym terminalu utwórz oddzielne środowisko dla [LibreTranslate](https://docs.libretranslate.com/guides/installation/).
+```bash
+git clone https://github.com/OliOli2013/AIO-Napisy-PL.git
+cd AIO-Napisy-PL
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -U pip
+python -m pip install -r server/requirements.txt
+python server/aio_local.py --prepare --model base --languages en,de,fr,it,es,uk,ru,cs,sk
+```
 
-~~~sh
-python3 -m venv ~/aio-libretranslate
-~/aio-libretranslate/bin/python -m pip install libretranslate
-~/aio-libretranslate/bin/libretranslate --host 192.168.1.25 --port 5000 --load-only en,de,pl
-~~~
+Na Debianie/Ubuntu zainstaluj w razie potrzeby pakiet venv odpowiedni do wersji Pythona. Na Windowsie z Pythonem 3.11/3.12 64-bit użyj `py -3.11 -m venv .venv`, następnie `.venv\Scripts\python.exe -m pip install -r server/requirements.txt` i tego interpretera w pozostałych poleceniach. Dostępność bibliotek natywnych zależy od systemu i architektury. Wymaga komputera zgodnego z CTranslate2, a starsze CPU mogą nie nadążać.
 
-Pierwsze uruchomienie może długo pobierać modele. Do przykładu dobrano angielski, niemiecki i polski. Zachowaj angielski również dla par wymagających języka pośredniego. Listę dostępnych kierunków znajdziesz pod adresem `http://192.168.1.25:5000/languages`.
+Domyślnie modele mowy trafiają do `~/.aio-napisy-pl/models`, a Argos używa własnego katalogu pakietów. Model tiny jest najszybszy, base stanowi punkt startowy, small i medium zwiększają zapotrzebowanie na zasoby. Model wybierasz tak samo przy przygotowaniu i uruchomieniu. W przypadku wolnego komputera zacznij od en,de oraz tiny.
 
-Próba z drugiego terminala
+## Bezpieczne uruchomienie
 
-~~~sh
-curl -fsS http://192.168.1.25:5000/translate \
-  -H 'Content-Type: application/json' \
-  -d '{"q":"Good morning!","source":"en","target":"pl","format":"text"}'
-~~~
+Zastąp oba przykładowe adresy rzeczywistymi adresami komputera i tunera:
 
-W odpowiedzi odszukaj `translatedText`. Jeżeli korzystasz tylko z teletekstu lub ze ścieżek tekstowych, przejdź do punktu 3.
+```bash
+python server/aio_local.py --model base --bind 192.168.1.25 --allow-client 192.168.1.50
+```
 
-## 2. Rozpoznawanie mowy
+Możesz powtórzyć opcję `--allow-client` dla kolejnego odbiornika. Bez parametrów serwer nasłuchuje tylko na 127.0.0.1. Nie przekierowuj portu 8765 w routerze, nie wystawiaj serwera do internetu. W zaporze ogranicz port do IP tunera. LAN HTTP nie jest szyfrowane, dlatego używaj tylko zaufanej sieci domowej. Serwer nie przechowuje dialogów ani audio. Model mowy i tłumaczenie używają tylko plików lokalnych, z wymuszonym trybem Argos OPENNMT i bez dodatkowego modelu dzielenia zdań.
 
-Potrzebujesz Git, CMake, kompilatora C++ oraz wielojęzycznego modelu [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Przykładowe uruchomienie [whisper-server](https://github.com/ggml-org/whisper.cpp/tree/master/examples/server) na komputerze
+Test z komputera: `curl http://192.168.1.25:8765/health` z dozwolonego IP lub `curl http://127.0.0.1:8765/health` gdy serwer nasłuchuje na loopback. Na tunerze użyj zakładki MENU / Silnik lokalny / Sprawdź gotowość. Jeśli brakuje języka, zatrzymaj silnik, ponów `--prepare` dla dodatkowego kodu i uruchom ponownie. Nie każdy kierunek tłumaczenia ma dostępny model; czasem używana jest ścieżka przez angielski. Automatyczna detekcja krótkiego tekstu może się mylić; ręczny wybór jest dokładniejszy.
 
-~~~sh
-git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git
-cd whisper.cpp
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_SERVER=ON
-cmake --build build --config Release --target whisper-server -j 2
-sh models/download-ggml-model.sh base
-./build/bin/whisper-server -m models/ggml-base.bin -l auto --host 192.168.1.25 --port 8080
-~~~
+## Starsze serwery
 
-Wybierz model wielojęzyczny bez końcówki `.en`. Nie włączaj tłumaczenia na angielski w Whisper. Wtyczka przesyła do `/inference` plik WAV 16 kHz, mono, PCM 16 bitów i odczytuje pole `text` z odpowiedzi JSON. W trybie mowy kolejnym etapem jest tłumaczenie na polski przez LibreTranslate.
-
-## 3. Tuner
-
-1. W **AIO Napisy PL → MENU → Serwer domowy** wpisz samo IP komputera.
-2. W zakładce **Kanał** wybierz **Tłumacz → Serwer domowy**. Wybór ręczny ma znaczenie, jeżeli na tunerze zapisano także klucz Groq.
-3. Uruchom **MENU → Test tłumacza**. Ten test korzysta z portu 5000.
-4. Wybierz **Mowa z kanału**, ustaw język i potwierdź zielonym przyciskiem. W tym trybie wymagany jest również port 8080 i FFmpeg na odbiorniku.
-
-Gdy napisy znikają, sprawdź czas odpowiedzi w diagnostyce, dostępność obu usług, wybrany model i obciążenie komputera. Starsze fragmenty są pomijane, aby opóźnienie nie rosło przez cały program. Zmiana modelu na wielojęzyczny `tiny` może przyspieszyć rozpoznawanie kosztem dokładności.
-
-To instrukcja dla usług zewnętrznych. Pakiety wtyczki nie instalują tych programów ani modeli na tunerze.
+Użytkownicy posiadający wcześniej lokalne whisper.cpp (8080) i LibreTranslate (5000) mogą wybrać opcję **Whisper + LibreTranslate**. Uruchom obie usługi w zaufanej sieci lokalnej bez publicznego proxy; w tym trybie wtyczka wywołuje je osobno. Nowy AIO Local jest preferowany.

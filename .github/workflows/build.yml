@@ -40,10 +40,6 @@ jobs:
       - name: Verify the exact packages in the release commit
         if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release AIO Napisy PL ')
         run: python3 tools/verify.py --published
-      - name: Check anonymous MyMemory with a fixed greeting
-        if: github.event_name == 'push' && matrix.python == '3.13' && startsWith(github.event.head_commit.message, 'Release AIO Napisy PL ')
-        continue-on-error: true
-        run: python3 tools/smoke.py
       - uses: actions/upload-artifact@v4
         if: matrix.python == '3.13'
         with:

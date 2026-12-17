@@ -1,7 +1,7 @@
 {
   "base": {
     "source": "auto",
-    "provider": "auto",
+    "provider": "local",
     "language": "auto",
     "pace": "fast",
     "size": 38,

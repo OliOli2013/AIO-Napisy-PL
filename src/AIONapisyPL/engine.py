@@ -105,18 +105,22 @@ class Pipeline:
                     self.stats["skipped"] += 1
                     continue
                 try:
+                    combined = None
                     if self.audio:
                         self.services.pace("speech", self.stop_event)
                         if self.stop_event.is_set():
                             break
-                        text = self.services.recognize(data)
+                        if self.plan.get("provider") == "local":
+                            text, combined = self.services.translate_audio(data)
+                        else:
+                            text = self.services.recognize(data)
                     else:
                         text = clean(data)
                     if not text or self.stop_event.is_set():
                         continue
                     source = text
                     if stamp-stamp_before < 7:
-                        if not self.audio and text == previous:
+                        if text == previous and (not self.audio or stamp-stamp_before < 2.5):
                             continue
                         if text != previous and self.plan["source"] == "ttx":
                             source = remove_overlap(previous, text)
@@ -128,7 +132,10 @@ class Pipeline:
                     if time.monotonic()-stamp > 7:
                         self.stats["skipped"] += 1
                         continue
-                    translated = self.services.translate(source)
+                    translated = combined if combined is not None else self.services.translate(source)
+                    language = getattr(self.services, "detected_language", "")
+                    if isinstance(language, str) and language:
+                        self.stats["language"] = language
                     errors = 0
                     done = time.monotonic()
                     if self.stop_event.is_set():

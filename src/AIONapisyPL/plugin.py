@@ -55,6 +55,16 @@ def sample(provider, key, host):
         service.close()
 
 
+def health(host):
+    service = Services("local", "en", host=host)
+    try:
+        info = service.health()
+        return "Silnik gotowy.\nModel mowy: %s\nJęzyki tłumaczenia: %s" % (
+            str(info.get("model", "?"))[:60], ", ".join(info.get("languages", []))[:350])
+    finally:
+        service.close()
+
+
 def install(info):
     path = updater.download(info)
     try:
@@ -82,7 +92,7 @@ class Main(Screen):
         self.plugin_values = self.cfg.channel(self.ref)
         self.remember = self.cfg.ident(self.ref) in self.cfg.profiles
         self.dirty = False
-        self.has_key = bool(self.cfg.key())
+        self.has_key = False
         self.page = self.cursor = 0
         self.job = None
         self.pending_update = None
@@ -163,10 +173,10 @@ class Main(Screen):
                                           list=items, selection=index)
         elif field == "remember":
             self.adjust(1)
-        elif field == "key":
-            self.session.openWithCallback(self.key_action, ChoiceBox, title="Groq • dostęp do usługi",
-                                          list=[("Wprowadź nowy klucz", "edit"), ("Instrukcja i plik z kluczem", "help"),
-                                                ("Odczytaj klucz ponownie", "read"), ("Usuń zapisany klucz", "clear")])
+        elif field == "setup":
+            self.session.openWithCallback(self.setup_action, ChoiceBox, title="AIO Local • bez klucza",
+                                          list=[("Instrukcja instalacji na komputerze", "help"), ("Sprawdź gotowość AIO Local", "health"),
+                                                ("Usuń nieużywany klucz z wersji 1.x", "clear")])
         elif field in ("port", "host", "page"):
             self.keyboard(field)
         elif field == "test":
@@ -182,23 +192,23 @@ class Main(Screen):
             self.dirty = True
             self.render()
 
-    def key_action(self, answer):
+    def setup_action(self, answer):
         if not answer:
             return
-        action = answer[1]
-        if action == "edit":
-            self.keyboard("key")
-        elif action == "help":
-            self.message("Otwórz https://console.groq.com/keys na komputerze i utwórz własny klucz.\n\n"
-                         "Wpisz go w tej wtyczce lub zapisz w jednej linii w pliku\n/etc/enigma2/aionapisypl.key\n"
-                         "Ustaw uprawnienia pliku na 600, następnie wybierz Odczytaj klucz ponownie.\n\n"
-                         "Nie przesyłaj klucza innym osobom. Obowiązują warunki i limity Twojego konta.")
-        elif action == "clear":
-            self.confirm("Usunąć klucz Groq z tego tunera i zatrzymać tłumaczenie?", self.clear_key)
+        if answer[1] == "help":
+            self.message("Na komputerze z Linuxem lub Windows uruchom AIO Local według instrukcji w repozytorium:\n"
+                         "github.com/OliOli2013/AIO-Napisy-PL\n\n"
+                         "Pobierz modele jeden raz, uruchom serwer na prywatnym IP, wpisz ten adres tutaj. "
+                         "Port silnika: 8765. Po przygotowaniu działa bez internetu i bez kluczy. "
+                         "Komputer musi pozostać uruchomiony.")
+        elif answer[1] == "clear":
+            self.confirm("Usunąć nieużywany klucz zapisany przez wersję 1.x?", self.clear_key)
         else:
-            self.has_key = bool(self.cfg.key())
-            self.render()
-            self.message("Klucz został wczytany." if self.has_key else "Nie znaleziono prawidłowego klucza.")
+            host = self.plugin_values["host"]
+            if not host:
+                self.message("Najpierw wpisz prywatny adres IP komputera.", True)
+            else:
+                self.work("health", health, host)
 
     def clear_key(self, yes):
         if yes:
@@ -218,20 +228,17 @@ class Main(Screen):
             self.message("W systemie brakuje klawiatury ekranowej. Użyj plików konfiguracyjnych.", True)
             return
         titles = {"host": "Prywatny adres IPv4 komputera", "port": "Lokalny port streamingu DVB",
-                  "page": "Strona napisów 100–899 lub 0 dla automatu", "key": "Klucz z console.groq.com/keys"}
+                  "page": "Strona napisów 100–899 lub 0 dla automatu"}
         self.session.openWithCallback(lambda text: self.input_done(field, text), VirtualKeyBoard,
-                                      title=titles[field], text="" if field == "key" else str(self.plugin_values[field]),
-                                      type=Input.PIN if field == "key" else Input.TEXT)
+                                      title=titles[field], text=str(self.plugin_values[field]),
+                                      type=Input.TEXT)
 
     def input_done(self, field, value):
         if value is None:
             return
         value = value.strip()
         try:
-            if field == "key":
-                self.cfg.set_key(value)
-                self.has_key = True
-            elif field == "host":
+            if field == "host":
                 if value and not home_address(value):
                     raise Problem("Wskaż prywatny adres IPv4, np. 192.168.1.25, lub zostaw puste pole.")
                 self.plugin_values[field] = home_address(value)
@@ -284,7 +291,7 @@ class Main(Screen):
         self.channel = snapshot(self.session)
         if self.channel["ref"] != self.ref:
             raise Problem("Zmieniono kanał. Wróć do TV i ponownie otwórz wtyczkę.")
-        return make_plan(self.channel, self.plugin_values, self.cfg.key())
+        return make_plan(self.channel, self.plugin_values, "")
 
     def start(self):
         if self.job:
@@ -303,7 +310,7 @@ class Main(Screen):
         try:
             if self.get_plan() != plan:
                 raise Problem("Zmieniła się ścieżka lub usługa. Wybierz Tłumacz ponownie.")
-            self.ctrl.start(self.ref, plan, self.plugin_values, self.cfg.key())
+            self.ctrl.start(self.ref, plan, self.plugin_values, "")
             self.close()
         except Problem as error:
             self.message(str(error), True)
@@ -313,7 +320,7 @@ class Main(Screen):
             return
         c = snapshot(self.session)
         try:
-            plan = make_plan(c, self.plugin_values, self.cfg.key())
+            plan = make_plan(c, self.plugin_values, "")
             result = "%s   /   %s   /   %s" % (SOURCES[plan["source"]], PROVIDERS[plan["provider"]],
                                               LABELS[plan["language"]])
         except Problem as issue:
@@ -328,17 +335,17 @@ class Main(Screen):
                 "Fragmenty  %d     Przetłumaczone  %d     Pominięte  %d" %
                 tuple(counts.get(k, 0) for k in ("captured", "translated", "skipped")),
                 "Ostatnia odpowiedź  %d ms (od końca fragmentu)" % counts.get("latency", 0)]
+        if counts.get("language"):
+            data.append("Wykryty język: " + LABELS.get(counts["language"], counts["language"]))
         if self.ctrl.last_message:
             data.append(self.ctrl.last_message)
         self.message("\n".join(data))
 
     def test(self):
         provider = self.plugin_values["provider"]
-        key, host = self.cfg.key(), self.plugin_values["host"]
-        if provider == "auto":
-            provider = "groq" if key else ("home" if host else "memory")
-        if (provider == "groq" and not key) or (provider == "home" and not host):
-            self.message("Najpierw skonfiguruj wybraną usługę.", True)
+        key, host = "", self.plugin_values["host"]
+        if not host:
+            self.message("Najpierw wpisz adres lokalnego serwera.", True)
             return
         self.confirm("Wysłać przykład po angielsku do usługi %s? Test nie używa dźwięku kanału." % PROVIDERS[provider],
                      lambda ok: self.work("test", sample, provider, key, host) if ok else None)
@@ -362,6 +369,8 @@ class Main(Screen):
     def job_done(self, job, success, result):
         if not success:
             self.message(result, True)
+        elif job == "health":
+            self.message(result)
         elif job == "test":
             self.message("Good morning. Welcome to our programme.\n\n"+result)
         elif job == "check":
@@ -428,7 +437,7 @@ class Main(Screen):
         if active and not self.ctrl.last_message:
             detail = "Przetłumaczono  %d    •    Odpowiedź  %d ms\nZmiany zastosujesz zielonym przyciskiem." % (
                 active.stats["translated"], active.stats["latency"])
-        data = layout.menu_data(self.page, self.cursor, self.plugin_values, self.remember, self.channel, self.has_key,
+        data = layout.menu_data(self.page, self.cursor, self.plugin_values, self.remember, self.channel, False,
                                 mode, detail, bool(active), time.strftime("%H:%M:%S"))
         if self.job:
             data["activity"] = {"test": "Testuję tłumacza…", "check": "Sprawdzam GitHub…",

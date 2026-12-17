@@ -21,14 +21,14 @@ PAGES = (
     (("size", "Wielkość liter"), ("color", "Kolor"), ("backdrop", "Tło"),
      ("height", "Położenie"), ("delay", "Korekta czasu"), ("hold", "Czas na ekranie"),
      ("original", "Pokaż oryginał")),
-    (("key", "Klucz Groq"), ("host", "Serwer domowy"), ("port", "Port DVB"),
+    (("setup", "Silnik lokalny"), ("host", "Serwer domowy"), ("port", "Port DVB"),
      ("page", "Strona teletekstu"), ("test", "Test tłumacza"),
      ("diagnostics", "Diagnostyka"), ("update", "Aktualizacja")),
 )
 TAB_NAMES = ("Kanał", "Wygląd", "Usługi")
 HINTS = {
     "source": "Automat wybiera dostępny teletekst DVB lub napisy tekstowe IPTV, a w pozostałych przypadkach dźwięk.",
-    "provider": "MyMemory obsługuje tekst bez klucza. Dla mowy wybierz Groq lub serwer domowy.",
+    "provider": "AIO Local tłumaczy mowę i tekst bez kluczy i limitów po zainstalowaniu modeli na komputerze.",
     "language": "Gdy kanał podaje błędny język, wskaż go ręcznie. Napisy wynikowe zawsze są po polsku.",
     "pace": "Krótsze fragmenty zmniejszają opóźnienie. Dłuższe ułatwiają tłumaczenie całych zdań.",
     "track": "Ścieżka używana do rozpoznawania mowy. Oryginalny dźwięk telewizora pozostaje bez zmian.",
@@ -41,8 +41,8 @@ HINTS = {
     "delay": "Dodaj opóźnienie, jeśli napisy pojawiają się za wcześnie. Wtyczka nie zatrzymuje obrazu TV.",
     "hold": "Maksymalny czas wyświetlania. Nowa wypowiedź zastąpi poprzedni napis.",
     "original": "Wyświetl dodatkowy wiersz z tekstem źródłowym nad tłumaczeniem.",
-    "key": "OK otwiera wprowadzanie klucza. Możesz też zapisać go w pliku /etc/enigma2/aionapisypl.key.",
-    "host": "Prywatny adres IPv4 komputera z whisper.cpp i LibreTranslate. Pusta wartość wyłącza tę opcję.",
+    "setup": "OK pokaże instrukcję uruchomienia AIO Local na komputerze i test gotowości.",
+    "host": "Prywatny adres IPv4 komputera z AIO Local (8765) lub starszą parą usług domowych.",
     "port": "Lokalny strumień TV. Domyślny port to 8001. Wtyczka nie zmienia ustawień odbiornika.",
     "page": "Podaj trzy cyfry, np. 888. Zero przywraca automatyczne wykrywanie strony.",
     "test": "Sprawdź połączenie z tłumaczem na przykładowym zdaniu. Test nie pobiera audio.",
@@ -147,7 +147,7 @@ def menu_data(page, cursor, values, remember, channel, has_key, mode, detail, ru
             "button0": "Zatrzymaj" if running else "Zamknij", "button1": "Uruchom ponownie" if running else "Tłumacz",
             "button2": "Podgląd na TV", "button3": "Dalej   /   "+TAB_NAMES[(page+1) % 3]}
     other = {"remember": "Tylko ten kanał" if remember else "Wspólny",
-             "host": values["host"] or "Nie ustawiono", "key": "Zapisany" if has_key else "Dodaj klucz",
+             "host": values["host"] or "Nie ustawiono", "setup": "Instrukcja / stan",
              "page": str(values["page"] or "Automatycznie"), "port": str(values["port"]),
              "diagnostics": "Sprawdź", "test": "Wyślij przykład", "update": "Sprawdź wersję"}
     for i, title in enumerate(TAB_NAMES):

@@ -37,7 +37,7 @@ class Updates(unittest.TestCase):
         with self.assertRaisesRegex(Problem, "SHA-256"):
             updater.verify(blob[:-1], VERSION, digest)
         with self.assertRaisesRegex(Problem, "wersja"):
-            updater.verify(blob, "2.0.0", digest)
+            updater.verify(blob, "9.0.0", digest)
 
     def test_unrelated_data_is_rejected(self):
         blob = sample_package(extra=[("etc/enigma2/aionapisypl.key", b"invalid")])

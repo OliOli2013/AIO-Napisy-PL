@@ -8,7 +8,7 @@ from . import teletext
 from .configuration import Problem, language_code
 
 SOURCES = {"ttx": "Teletekst", "text": "Tekst", "audio": "Mowa"}
-PROVIDERS = {"memory": "MyMemory", "home": "Serwer domowy", "groq": "Groq"}
+PROVIDERS = {"local": "AIO Local", "home": "Whisper + LibreTranslate"}
 
 
 def ffmpeg_path():
@@ -150,17 +150,10 @@ def make_plan(channel, cfg, key):
         language = detected
     if language == "pl":
         raise Problem("Wykryto polski język. Wybierz zagraniczną ścieżkę lub wskaż właściwy język.")
-    if provider == "auto":
-        provider = "groq" if key else ("home" if cfg["host"] else "memory")
-    if provider == "memory":
-        if source == "audio":
-            raise Problem("Do tłumaczenia mowy dodaj klucz Groq w MENU lub podaj adres serwera domowego.")
-        if language == "auto":
-            raise Problem("Brak oznaczenia języka. Dla MyMemory ustaw język ręcznie.")
-    if provider == "home" and not cfg["host"]:
-        raise Problem("W MENU podaj prywatny adres IP serwera domowego.")
-    if provider == "groq" and not key:
-        raise Problem("W MENU dodaj swój klucz z console.groq.com/keys.")
+    if provider not in PROVIDERS:
+        provider = "local"
+    if not cfg["host"]:
+        raise Problem("W MENU podaj prywatny adres IP komputera z lokalnym tłumaczem.")
     if source != "ttx" and not plan["ffmpeg"]:
         raise Problem("Brak FFmpeg. Zainstaluj pakiet ffmpeg w systemie tunera lub użyj teletekstu DVB.")
     plan.update(provider=provider, language=language)
@@ -169,15 +162,8 @@ def make_plan(channel, cfg, key):
 
 def disclosure(plan):
     data = "fragmenty dźwięku i rozpoznany tekst" if plan["source"] == "audio" else "tekst napisów"
-    if plan["provider"] == "home":
-        target = "serwer domowy %s przez nieszyfrowane połączenie LAN" % plan["host"]
-    else:
-        target = "usługa " + PROVIDERS[plan["provider"]] + " przez HTTPS"
-    text = "Odbiorca danych to %s. Wysyłane będą %s." % (target, data)
-    if plan["provider"] == "memory":
-        text += " Bez klucza obowiązuje limit MyMemory."
-    if plan["provider"] == "groq":
-        text += " Obowiązują limity i taryfa Twojego konta Groq."
+    target = "Twój serwer %s przez nieszyfrowane połączenie LAN" % plan["host"]
+    text = "Odbiorca danych to %s. Wysyłane będą %s. Wtyczka nie korzysta z publicznych API tłumaczeń." % (target, data)
     if plan["direct"]:
         text += "\n\nIPTV otworzy drugie połączenie z kanałem. Sprawdź, czy pozwala na to Twój pakiet."
     return text + "\n\nZmiana kanału zatrzyma tłumaczenie. Uruchomić?"

@@ -1,11 +1,11 @@
 {
   "package": "enigma2-plugin-extensions-aionapisypl",
   "name": "AIO Napisy PL",
-  "version": "1.0.0",
-  "notes": "Polskie napisy na żywo z teletekstu DVB, ścieżek tekstowych i mowy. Profile kanałów, ustawienia wyglądu i aktualizacja z pilota.",
+  "version": "2.0.0",
+  "notes": "Polskie napisy na żywo z teletekstu DVB, ścieżek tekstowych i mowy. AIO Local: rozpoznawanie i tłumaczenie w LAN bez kluczy i limitów.",
   "project": "https://github.com/OliOli2013/AIO-Napisy-PL",
-  "sha256_ipk": "e54bb38432c1565bd0230b1cd1c4b3ce18ca14880c641c45c7d634c79aa9a060",
-  "ipk": "https://raw.githubusercontent.com/OliOli2013/AIO-Napisy-PL/main/packages/enigma2-plugin-extensions-aionapisypl_1.0.0_all.ipk",
-  "sha256_deb": "ae5c57d6d6608f6fac8ce79bb49063ca33d3f69c55d39923f51d2631c0fab0df",
-  "deb": "https://raw.githubusercontent.com/OliOli2013/AIO-Napisy-PL/main/packages/enigma2-plugin-extensions-aionapisypl_1.0.0_all.deb"
+  "sha256_ipk": "daaf4b49f4aee64e924270dc7096f79c8faaa0d107f3d40b0e34fd7509038a4e",
+  "ipk": "https://raw.githubusercontent.com/OliOli2013/AIO-Napisy-PL/main/packages/enigma2-plugin-extensions-aionapisypl_2.0.0_all.ipk",
+  "sha256_deb": "ab08100a84580f7c206296b442ab5cba80bc60293b4c8b30b18aa4ef4a8237b7",
+  "deb": "https://raw.githubusercontent.com/OliOli2013/AIO-Napisy-PL/main/packages/enigma2-plugin-extensions-aionapisypl_2.0.0_all.deb"
 }

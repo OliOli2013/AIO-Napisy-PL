@@ -1,15 +1,7 @@
-## AIO Napisy PL 1.0.0
+# AIO Napisy PL 2.0.0 – Local (17.12.2026)
 
-Pierwsze wydanie dla Enigma2 z Pythonem 3. Wtyczka pokazuje polskie napisy na dole obrazu, zachowując oryginalną ścieżkę audio.
-
-- Odczyt teletekstu DVB, ścieżek tekstowych lub mowy z kanału.
-- MyMemory bez konta dla tekstu. Do rozpoznawania mowy potrzebny jest własny klucz Groq albo serwer domowy.
-- Podgląd na TV, oryginał nad tłumaczeniem, kolor, rozmiar, pozycja i czas wyświetlania.
-- Profile stacji, diagnostyka, test tłumacza i automatyczne zatrzymanie po zmianie kanału.
-- Sprawdzanie aktualizacji przyciskiem **0** i kontrola SHA-256 pobranego pakietu.
-
-Wybierz **IPK** dla OPKG lub **DEB** dla DPKG. Mowa i ścieżki tekstowe wymagają programu FFmpeg. Usługi publiczne mają limity, a IPTV może wymagać drugiego połączenia. Wydanie sprawdzone w testach programowych, do potwierdzenia na sprzęcie.
-
-[Instalacja i obsługa pilota](https://github.com/OliOli2013/AIO-Napisy-PL#readme) · [Serwer domowy](https://github.com/OliOli2013/AIO-Napisy-PL/blob/main/docs/serwer-domowy.md)
-
-Paweł Pawełek / AIO Team
+- Nowy bezpłatny, lokalny silnik faster-whisper + Argos Translate. Mowa i tłumaczenie w jednym żądaniu z automatycznym językiem.
+- Brak publicznych API i kluczy w procesie tłumaczenia. Migracja dawnych konfiguracji, test gotowości, diagnostyka języka, zachowanie profili i poprzedniego trybu serwera domowego.
+- Serwer ma prywatne IP, listę włączonych tunerów i ograniczenia zasobów. Instrukcja jednorazowego pobrania modeli.
+- Wymagany komputer z lokalnym serwerem; testy z symulacją modeli, nie deklarujemy pełnego testu fizycznego sprzętu.
+- IPK i DEB dla Enigma2 / Python 3, aktualizacja ZIP nie jest wymagana.

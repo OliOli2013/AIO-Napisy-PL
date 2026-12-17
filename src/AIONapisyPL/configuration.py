@@ -30,8 +30,7 @@ LABELS = {short: name for short, name, _ in LANGUAGES}
 OPTIONS = {
     "source": (("auto", "Automatycznie"), ("audio", "Mowa z kanału"),
                ("ttx", "Teletekst DVB"), ("text", "Napisy tekstowe")),
-    "provider": (("auto", "Automatycznie"), ("memory", "MyMemory · tekst"),
-                 ("groq", "Groq · klucz API"), ("home", "Serwer domowy")),
+    "provider": (("local", "AIO Local"), ("home", "Whisper + LibreTranslate")),
     "language": tuple((code, name) for code, name, _ in LANGUAGES),
     "pace": (("fast", "Szybki"), ("balanced", "Zrównoważony"), ("long", "Dłuższe zdania")),
     "size": ((38, "Średnie"), (44, "Duże"), (50, "Bardzo duże"), (32, "Małe")),

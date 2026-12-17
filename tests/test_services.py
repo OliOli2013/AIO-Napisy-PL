@@ -16,28 +16,21 @@ from AIONapisyPL.configuration import Problem
 class Translators(unittest.TestCase):
     def test_speech_to_polish(self):
         net = Mock()
-        net.request.side_effect = [dict(text="Hello there!"), {"choices": [{"message": {"content": "Cześć!"}}]}]
-        client = services.Services("groq", "en", "key", transport=net)
+        net.request.return_value = dict(text="Hello there!", translatedText="Cześć!", language="en")
+        client = services.Services("local", "auto", host="192.168.10.11", transport=net)
         sound = bytes(105600)
         with wave.open(io.BytesIO(services.wav(sound))) as f:
             self.assertEqual((f.getframerate(), f.getnchannels(), f.getsampwidth(), f.getnframes()), (16000, 1, 2, 52800))
-        text = client.recognize(sound)
-        self.assertEqual(client.translate(text), "Cześć!")
-        self.assertEqual(client.translate(text), "Cześć!")
-        self.assertEqual(net.request.call_count, 2)
-        stt, chat = net.request.call_args_list
-        self.assertEqual(stt[0][0:2], (services.CLOUD, "/openai/v1/audio/transcriptions"))
-        self.assertIn(b"whisper-large-v3-turbo", stt[0][2])
-        self.assertIn(services.wav(sound), stt[0][2])
-        self.assertEqual(chat[1]["key"], "key")
-        args = json.loads(chat[0][2])
-        self.assertEqual(args["messages"][1]["content"], "Hello there!")
-        self.assertIn("Polish", args["messages"][0]["content"])
+        self.assertEqual(client.translate_audio(sound), ("Hello there!", "Cześć!"))
+        self.assertEqual(client.detected_language, "en")
+        self.assertEqual(net.request.call_args.args[:2], ("192.168.10.11", "/v1/speech?source=auto"))
+        self.assertEqual(net.request.call_args.args[2], services.wav(sound))
+        self.assertEqual(net.request.call_args.kwargs["port"], 8765)
 
     def test_silence(self):
         net = Mock()
-        net.request.return_value = {"text": "words", "segments": [{"no_speech_prob": .95}]}
-        self.assertFalse(services.Services("groq", "auto", transport=net).recognize(bytes(2048)))
+        net.request.return_value = {"text": "", "translatedText": "", "language": "en"}
+        self.assertEqual(services.Services("local", "auto", transport=net).translate_audio(bytes(2048)), ("", ""))
 
     def test_private_host(self):
         net = Mock()
@@ -48,43 +41,40 @@ class Translators(unittest.TestCase):
         self.assertNotIn("unused", str(net.request.call_args_list))
         self.assertEqual(json.loads(net.request.call_args[0][2])["target"], "pl")
 
-    def test_memory_limits(self):
+    def test_local_text_cache_and_health(self):
         net = Mock()
-        net.request.return_value = {"responseData": {"translatedText": "Dzień&nbsp;dobry!"}, "responseStatus": 200}
-        client = services.Services("memory", "de", "ignored", transport=net)
+        net.request.side_effect = [{"translatedText": "Dzień&nbsp;dobry!", "language": "de"},
+                                   {"ready": True, "languages": ["en", "de"]}]
+        client = services.Services("local", "auto", host="192.168.1.2", transport=net)
         self.assertEqual(client.translate("<i>Schön</i>"), "Dzień dobry!")
-        self.assertEqual(net.request.call_args[0][0], services.MEMORY)
-        query = parse_qs(urlsplit(net.request.call_args[0][1]).query)
-        self.assertEqual(query, {"langpair": ["de|pl"], "q": ["Schön"]})
-        self.assertNotIn("ignored", str(net.request.call_args))
-        net.request.return_value = {"quotaFinished": True}
-        with self.assertRaisesRegex(Problem, "Limit"):
-            client.translate("Guten Morgen")
-        pieces = list(services.fragments("好"*600))
-        self.assertTrue(all(len(item.encode()) <= 480 for item in pieces))
-        self.assertEqual("".join(pieces), "好"*600)
+        self.assertEqual(client.translate("<i>Schön</i>"), "Dzień dobry!")
+        self.assertEqual(client.detected_language, "de")
+        self.assertTrue(client.health()["ready"])
+        self.assertEqual(net.request.call_count, 2)
+        for provider in ("groq", "memory", "auto"):
+            with self.assertRaises(Problem):
+                services.Services(provider, "en", transport=net)
 
     def test_invalid_destinations_and_rate_limit(self):
         transport = services.Transport()
-        for host, port in [(services.MEMORY, None), ("10.0.0.1", 5000), ("elsewhere.invalid", None)]:
+        for host, port in [("example.com", None), ("10.0.0.1", 5000), ("elsewhere.invalid", None)]:
             with self.assertRaises(Problem):
                 transport.request(host, "/", key="private", port=port)
         with self.assertRaises(Problem):
-            transport.request("8.8.8.8", "/", port=5000)
+            transport.request("8.8.8.8", "/", port=8765)
         for status, retry in [(401, 0), (429, 13), (500, 5), (302, 0)]:
             with self.assertRaises(Problem) as issue:
                 services._error(status, "12")
             self.assertEqual(issue.exception.retry, retry)
 
-    def test_tls_and_bad_responses(self):
-        with patch.object(services.http.client, "HTTPSConnection") as https:
-            response = https.return_value.getresponse.return_value
+    def test_bad_responses(self):
+        with patch.object(services.http.client, "HTTPConnection") as http:
+            response = http.return_value.getresponse.return_value
             response.status = 200
             response.read.return_value = b"invalid"
             with self.assertRaisesRegex(Problem, "odpowiedzi"):
-                services.Transport().request(services.CLOUD, "/", key="private")
-            self.assertTrue(https.call_args[1]["context"].check_hostname)
-            https.return_value.close.assert_called_once()
+                services.Transport().request("192.168.1.2", "/", port=8765)
+            http.return_value.close.assert_called_once()
 
     def test_filter(self):
         self.assertEqual(services.clean("{\\i1}<b>Hello</b>\u202e &amp; you\n"), "Hello & you")
